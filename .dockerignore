@@ -1,0 +1,7 @@
+screenshots/
+results/
+__pycache__/
+*.pyc
+.git/
+.env
+README.md
