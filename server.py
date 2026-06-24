@@ -41,8 +41,12 @@ pytesseract.pytesseract.tesseract_cmd = TESSERACT_CMD
 
 SUPPORTED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".webp", ".tiff", ".tif"}
 
-# API key from environment variable — if not set, auth is disabled (dev mode)
+# API key from environment variable
 API_KEY = os.environ.get("OCR_API_KEY")
+ENFORCE_AUTH = os.environ.get("ENFORCE_AUTH", "false").lower() == "true"
+
+if ENFORCE_AUTH and not API_KEY:
+    raise ValueError("CRITICAL: ENFORCE_AUTH is true, but OCR_API_KEY is not set. Refusing to start.")
 
 app = FastAPI(
     title="UPI OCR Microservice",
@@ -50,10 +54,14 @@ app = FastAPI(
     version="1.0.0",
 )
 
-# Allow requests from any origin (restrict in production)
+# CORS configuration
+# Comma-separated list of allowed origins, or "*" for all
+CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "*")
+allow_origins_list = [origin.strip() for origin in CORS_ORIGINS.split(",") if origin.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allow_origins_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -63,7 +71,7 @@ app.add_middleware(
 async def verify_api_key(x_api_key: str = Header(None)):
     """
     Dependency: validates X-API-Key header.
-    If OCR_API_KEY env var is not set, auth is skipped (dev mode).
+    If OCR_API_KEY env var is not set and ENFORCE_AUTH is false, auth is skipped (dev mode).
     """
     if API_KEY is None:
         return  # Dev mode — no auth
